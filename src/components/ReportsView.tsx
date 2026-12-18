@@ -352,6 +352,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const breakdown = useMemo(() => {
     const bySetor = new Map<string, number>();
     const byCultura = new Map<string, number>();
+    const vendasPorLocalidade = new Map<string, { count: number; total: number }>();
     let vendasTotal = 0;
     let vendasCount = 0;
     let comprasTotal = 0;
@@ -367,7 +368,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     for (const op of reportOps) {
       if (op.operationType === 'colheita_destino' || op.operationType === 'venda') {
         vendasCount += 1;
-        vendasTotal += op.totalValue || 0;
+        const val = op.totalValue || 0;
+        vendasTotal += val;
+        const loc = dedupeJoin([op.counterparty, op.category]) || 'Sem localidade';
+        const prev = vendasPorLocalidade.get(loc) || { count: 0, total: 0 };
+        vendasPorLocalidade.set(loc, { count: prev.count + 1, total: prev.total + val });
       } else if (op.operationType === 'compra_insumo') {
         comprasCount += 1;
         comprasTotal += op.totalValue || 0;
@@ -379,6 +384,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return {
       bySetor: Array.from(bySetor.entries()).sort((a, b) => b[1] - a[1]),
       byCultura: Array.from(byCultura.entries()).sort((a, b) => b[1] - a[1]),
+      vendasByLocalidade: Array.from(vendasPorLocalidade.entries()).sort(
+        (a, b) => b[1].total - a[1].total || b[1].count - a[1].count
+      ),
       vendasTotal,
       vendasCount,
       comprasTotal,
@@ -415,6 +423,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           op.counterparty || '—',
           op.totalValue ? BRL.format(op.totalValue) : '—',
         ]),
+        foot: ['Total em Compras', `${reportOps.length} itens`, '', '', '', BRL.format(breakdown.comprasTotal)],
       };
     }
 
@@ -430,6 +439,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           dedupeJoin([op.sector, op.canteiro]) || '—',
           op.responsible || '—',
         ]),
+        foot: ['Total de Tratos', `${reportOps.length} registros`, '', '', '', ''],
       };
     }
 
@@ -446,6 +456,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           op.tempo || '—',
           op.responsible || '—',
         ]),
+        foot: ['Total de Aplicações', `${reportOps.length} registros`, '', '', '', '', ''],
       };
     }
 
@@ -463,6 +474,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           dedupeJoin([op.counterparty, op.category, op.sector]) || '—',
           op.totalValue ? BRL.format(op.totalValue) : '—',
         ]),
+        foot: [
+          'Total Geral',
+          `${reportOps.length} lançamentos`,
+          '',
+          localidadeFilter ? `Local: ${localidadeFilter}` : 'Todas localidades',
+          BRL.format(breakdown.vendasTotal),
+        ],
       };
     }
 
@@ -477,8 +495,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         op.totalValue ? BRL.format(op.totalValue) : '—',
         dedupeJoin([op.category, op.counterparty, op.sector]) || '—',
       ]),
+      foot: [
+        'Auto-Soma Período',
+        `${reportOps.length} reg.`,
+        `Vendas: ${BRL.format(breakdown.vendasTotal)}`,
+        `Compras: ${BRL.format(breakdown.comprasTotal)}`,
+        `Saldo: ${BRL.format(breakdown.vendasTotal - breakdown.comprasTotal)}`,
+        '',
+      ],
     };
-  }, [reportKind, reportOps]);
+  }, [reportKind, reportOps, breakdown.comprasTotal, breakdown.vendasTotal, localidadeFilter]);
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -613,9 +639,38 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         startY: cursorY + 3,
         head: [operationsTable.headers],
         body: operationsTable.rows,
+        foot: operationsTable.foot ? [operationsTable.foot] : undefined,
         theme: 'striped',
         headStyles: { fillColor: [22, 101, 52], fontSize: 8 },
+        footStyles: { fillColor: [236, 253, 245], textColor: [22, 101, 52], fontStyle: 'bold', fontSize: 8 },
         styles: { fontSize: 7.5, cellPadding: 2 },
+      });
+
+      cursorY = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || cursorY) + 8;
+    }
+
+    if (breakdown.vendasByLocalidade.length > 0) {
+      if (cursorY > 245) {
+        doc.addPage();
+        cursorY = 16;
+      }
+      doc.setFontSize(11);
+      doc.setTextColor(30, 30, 30);
+      doc.text('Auto-Soma de Vendas por Localidade', 14, cursorY);
+
+      autoTable(doc, {
+        startY: cursorY + 3,
+        head: [['Localidade / Destino', 'Qtd. Lançamentos', 'Total Vendido']],
+        body: breakdown.vendasByLocalidade.map(([loc, info]) => [
+          loc,
+          String(info.count),
+          BRL.format(info.total),
+        ]),
+        foot: [['Total Geral', String(breakdown.vendasCount), BRL.format(breakdown.vendasTotal)]],
+        theme: 'striped',
+        headStyles: { fillColor: [22, 101, 52], fontSize: 8 },
+        footStyles: { fillColor: [236, 253, 245], textColor: [22, 101, 52], fontStyle: 'bold', fontSize: 8 },
+        styles: { fontSize: 8, cellPadding: 2 },
       });
 
       cursorY = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || cursorY) + 8;
@@ -976,6 +1031,56 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     </tr>
                   ))}
                 </tbody>
+                {operationsTable.foot && (
+                  <tfoot>
+                    <tr className="border-t-2 border-emerald-600/30 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold text-stone-900 dark:text-stone-100">
+                      {operationsTable.foot.map((cell, cIdx) => (
+                        <td key={cIdx} className="py-2.5 px-3 font-mono-num whitespace-nowrap">
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          </div>
+        )}
+
+        {breakdown.vendasByLocalidade.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
+              Auto-Soma de Vendas por Localidade
+            </h3>
+            <div className="overflow-x-auto border border-stone-200 dark:border-stone-800 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/40 text-xs text-stone-500">
+                    <th className="py-2 px-3">Localidade / Destino</th>
+                    <th className="py-2 px-3">Qtd. Lançamentos</th>
+                    <th className="py-2 px-3">Total Vendido</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                  {breakdown.vendasByLocalidade.map(([loc, info]) => (
+                    <tr key={loc}>
+                      <td className="py-2 px-3 font-semibold">{loc}</td>
+                      <td className="py-2 px-3 font-mono-num">{info.count}</td>
+                      <td className="py-2 px-3 font-mono-num font-semibold text-emerald-700 dark:text-emerald-400">
+                        {BRL.format(info.total)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-emerald-600/30 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold">
+                    <td className="py-2 px-3">Total Geral</td>
+                    <td className="py-2 px-3 font-mono-num">{breakdown.vendasCount}</td>
+                    <td className="py-2 px-3 font-mono-num text-emerald-800 dark:text-emerald-300">
+                      {BRL.format(breakdown.vendasTotal)}
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>
