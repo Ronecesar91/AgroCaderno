@@ -60,11 +60,59 @@ interface QuickEntrySheetProps {
   defaultResponsavel: string;
   sectors: FieldSector[];
   inventory: InventoryItem[];
+  entries?: FieldEntry[];
+  operations?: FarmOperation[];
   initialKind?: RegistryKind;
   editingEntry?: FieldEntry | null;
   editingOperation?: FarmOperation | null;
   onClose: () => void;
   onSaved: (message: string) => void;
+}
+
+function normalizeKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function buildCanonicalList(values: (string | undefined)[]): string[] {
+  const counts = new Map<string, Map<string, number>>();
+  for (const raw of values) {
+    const clean = (raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean) continue;
+    const key = normalizeKey(clean);
+    if (!key) continue;
+    if (!counts.has(key)) counts.set(key, new Map());
+    const variants = counts.get(key)!;
+    variants.set(clean, (variants.get(clean) || 0) + 1);
+  }
+  const result: { label: string; freq: number }[] = [];
+  for (const variants of counts.values()) {
+    let bestLabel = '';
+    let bestCount = -1;
+    let total = 0;
+    for (const [label, c] of variants.entries()) {
+      total += c;
+      if (c > bestCount) {
+        bestCount = c;
+        bestLabel = label;
+      }
+    }
+    if (bestLabel) result.push({ label: bestLabel, freq: total });
+  }
+  result.sort((a, b) => b.freq - a.freq || a.label.localeCompare(b.label, 'pt-BR'));
+  return result.map((r) => r.label);
+}
+
+function canonicalizeValue(raw: string, list: string[]): string {
+  const clean = raw.trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  const key = normalizeKey(clean);
+  const match = list.find((item) => normalizeKey(item) === key);
+  return match || clean;
 }
 
 function addDaysIso(isoDate: string, days: number): string {
@@ -93,6 +141,8 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
   defaultResponsavel,
   sectors,
   inventory,
+  entries = [],
+  operations = [],
   initialKind = 'plantio',
   editingEntry,
   editingOperation,
@@ -151,6 +201,53 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
     () => inventory.find((i) => i.id === selectedInventoryId) || null,
     [inventory, selectedInventoryId]
   );
+
+  const catalog = useMemo(() => {
+    const culturas = buildCanonicalList([
+      ...entries.map((e) => e.cultura),
+      ...operations
+        .filter((o) => o.operationType === 'colheita_destino' || o.operationType === 'venda')
+        .flatMap((o) => [o.title, o.cropPlot]),
+      ...CULTURA_PRESETS.map((c) => c.name),
+    ]);
+
+    const insumos = buildCanonicalList([
+      ...inventory.map((i) => i.name),
+      ...operations
+        .filter((o) => o.operationType === 'compra_insumo' || o.operationType === 'aplicacao_insumo')
+        .map((o) => o.title),
+    ]);
+
+    const localidades = buildCanonicalList([
+      ...operations
+        .filter((o) => o.operationType === 'colheita_destino' || o.operationType === 'venda')
+        .flatMap((o) => [o.counterparty, o.category]),
+      ...DESTINO_COLHEITA_PRESETS,
+    ]);
+
+    const fornecedores = buildCanonicalList([
+      ...operations
+        .filter((o) => o.operationType === 'compra_insumo')
+        .map((o) => o.counterparty),
+      ...entries.map((e) => e.procedencia),
+      ...inventory.map((i) => i.supplier),
+      ...PROCEDENCIA_PRESETS,
+    ]);
+
+    const tratos = buildCanonicalList([
+      ...operations.filter((o) => o.operationType === 'trato').map((o) => o.title),
+      ...TRATO_CATEGORIES,
+    ]);
+
+    const cropPlots = buildCanonicalList([
+      ...operations
+        .filter((o) => o.operationType === 'trato' || o.operationType === 'aplicacao_insumo')
+        .map((o) => o.cropPlot),
+      ...culturas,
+    ]);
+
+    return { culturas, insumos, localidades, fornecedores, tratos, cropPlots };
+  }, [entries, operations, inventory]);
 
   const applyDefaultsForKind = (targetKind: RegistryKind) => {
     setSelectedInventoryId('');
@@ -349,7 +446,9 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
     }
 
     if (kind === 'plantio') {
-      if (!cultura.trim()) {
+      const canonicalCultura = canonicalizeValue(cultura, catalog.culturas);
+      const canonicalProcedencia = canonicalizeValue(procedencia, catalog.fornecedores);
+      if (!canonicalCultura) {
         setErrorMsg('Informe a cultura plantada.');
         return;
       }
@@ -372,12 +471,12 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
         if (editingEntry) {
           await updateFieldEntry(userId, editingEntry.id, {
             dataPlantio: date,
-            cultura,
+            cultura: canonicalCultura,
             tipoLocal,
             setor: trimmedSetor,
             numeroCanteiro,
             quantidade: quantidadeTexto,
-            procedencia,
+            procedencia: canonicalProcedencia,
             responsavel,
             observacoes,
             fotoUrl,
@@ -390,7 +489,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
               downloadUrl: fotoUrl,
               mimeType: 'image/jpeg',
               sizeBytes: selectedFile.size,
-              caption: `${cultura} · ${trimmedSetor || '-'}`,
+              caption: `${canonicalCultura} · ${trimmedSetor || '-'}`,
             });
           }
           onSaved('Plantio atualizado.');
@@ -398,12 +497,12 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
           await createFieldEntry(userId, {
             id: targetId,
             dataPlantio: date,
-            cultura,
+            cultura: canonicalCultura,
             tipoLocal,
             setor: trimmedSetor,
             numeroCanteiro,
             quantidade: quantidadeTexto,
-            procedencia,
+            procedencia: canonicalProcedencia,
             responsavel,
             observacoes,
             fotoUrl,
@@ -495,10 +594,29 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
       return;
     }
 
+    const canonicalTitle =
+      kind === 'colheita_destino'
+        ? canonicalizeValue(opTitle, catalog.culturas)
+        : kind === 'trato'
+        ? canonicalizeValue(opTitle, catalog.tratos)
+        : canonicalizeValue(opTitle, catalog.insumos);
+
+    const canonicalCounterparty =
+      kind === 'colheita_destino'
+        ? canonicalizeValue(opCounterparty, catalog.localidades)
+        : canonicalizeValue(opCounterparty, catalog.fornecedores);
+
+    const canonicalCategory =
+      kind === 'colheita_destino'
+        ? canonicalizeValue(opCategory, catalog.localidades)
+        : opCategory.trim();
+
     const finalQtyText =
       opQuantityText.trim() || (parsedQty > 0 ? `${parsedQty} ${opUnit || 'un'}`.trim() : '');
     const finalCropPlot =
-      kind === 'colheita_destino' ? opCropPlot.trim() || opTitle.trim() : opCropPlot.trim();
+      kind === 'colheita_destino'
+        ? canonicalizeValue(opCropPlot, catalog.culturas) || canonicalTitle
+        : canonicalizeValue(opCropPlot, catalog.cropPlots);
     const finalTempo = opTempo.trim();
 
     setSaving(true);
@@ -506,8 +624,8 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
       if (editingOperation) {
         await updateFarmOperation(userId, editingOperation.id, {
           date,
-          title: opTitle,
-          category: opCategory || undefined,
+          title: canonicalTitle,
+          category: canonicalCategory || undefined,
           sector: trimmedSetor,
           canteiro: numeroCanteiro,
           cropPlot: finalCropPlot,
@@ -517,7 +635,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
           unit: opUnit || 'un',
           unitPrice,
           totalValue: parsedTotal,
-          counterparty: opCounterparty,
+          counterparty: canonicalCounterparty,
           responsible: responsavel,
           notes: observacoes,
         });
@@ -774,12 +892,12 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
       aria-modal="true"
       aria-labelledby="quick-entry-title"
     >
-      <div className="w-full lg:max-w-2xl max-h-[93dvh] flex flex-col rounded-t-3xl lg:rounded-2xl bg-white dark:bg-[#141b17] border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden">
-        <div className="lg:hidden pt-3 pb-1 flex justify-center">
+      <div className="w-full lg:max-w-3xl max-h-[93dvh] flex flex-col rounded-t-3xl lg:rounded-2xl bg-white dark:bg-[#141b17] border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden">
+        <div className="lg:hidden pt-3 pb-1 flex justify-center shrink-0">
           <span className="w-10 h-1.5 rounded-full bg-stone-300 dark:bg-stone-700" />
         </div>
 
-        <div className="px-5 py-3.5 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-4">
+        <div className="shrink-0 px-5 py-3.5 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-4">
           <div>
             <h2 id="quick-entry-title" className="text-lg font-bold text-stone-900 dark:text-stone-100">
               {isEditing ? 'Editar Registro' : 'Novo Registro'}
@@ -801,8 +919,8 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
         </div>
 
         {!isEditing && (
-          <div className="px-5 py-2.5 border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/40 overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="Tipo de registro">
+          <div className="shrink-0 px-5 py-2.5 border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/40">
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Tipo de registro">
               {REGISTRY_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = kind === tab.id;
@@ -856,6 +974,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
                   </label>
                   <input
                     type="text"
+                    list="qe-culturas"
                     value={cultura}
                     onChange={(e) => setCultura(e.target.value)}
                     maxLength={SCHEMA_LIMITS.CULTURA_MAX}
@@ -985,6 +1104,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
                   </label>
                   <input
                     type="text"
+                    list="qe-fornecedores"
                     value={procedencia}
                     onChange={(e) => setProcedencia(e.target.value)}
                     maxLength={SCHEMA_LIMITS.PROCEDENCIA_MAX}
@@ -1173,6 +1293,13 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
                   </label>
                   <input
                     type="text"
+                    list={
+                      kind === 'colheita_destino'
+                        ? 'qe-culturas'
+                        : kind === 'trato'
+                        ? 'qe-tratos'
+                        : 'qe-insumos'
+                    }
                     value={opTitle}
                     onChange={(e) => setOpTitle(e.target.value)}
                     maxLength={SCHEMA_LIMITS.OP_TITLE_MAX}
@@ -1249,18 +1376,18 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
                       Atalhos de culturas
                     </p>
                     <div className="flex gap-1.5 overflow-x-auto pb-1">
-                      {CULTURA_PRESETS.slice(0, 12).map((c) => (
+                      {catalog.culturas.slice(0, 14).map((name) => (
                         <button
-                          key={c.name}
+                          key={name}
                           type="button"
-                          onClick={() => setOpTitle(c.name)}
+                          onClick={() => setOpTitle(name)}
                           className={`min-h-[36px] px-3 rounded-xl text-xs font-medium border whitespace-nowrap shrink-0 ${
-                            opTitle.toLowerCase() === c.name.toLowerCase()
+                            opTitle.toLowerCase() === name.toLowerCase()
                               ? 'bg-emerald-700 text-white border-emerald-700'
                               : 'bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
                           }`}
                         >
-                          {c.name}
+                          {name}
                         </button>
                       ))}
                     </div>
@@ -1477,6 +1604,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
                     </label>
                     <input
                       type="text"
+                      list="qe-crop-plots"
                       value={opCropPlot}
                       onChange={(e) => setOpCropPlot(e.target.value)}
                       maxLength={SCHEMA_LIMITS.CROP_PLOT_MAX}
@@ -1542,23 +1670,91 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
                 <div>
                   <label className="block text-xs font-semibold text-stone-600 dark:text-stone-300 mb-1.5">
                     {kind === 'colheita_destino'
-                      ? 'Cliente / Destinatário (opcional)'
-                      : 'Fornecedor / Loja'}
+                      ? 'Cliente / Localidade de Venda (padronizado)'
+                      : 'Fornecedor / Loja (padronizado)'}
                   </label>
                   <input
                     type="text"
+                    list={kind === 'colheita_destino' ? 'qe-localidades' : 'qe-fornecedores'}
                     value={opCounterparty}
                     onChange={(e) => setOpCounterparty(e.target.value)}
                     maxLength={SCHEMA_LIMITS.PROCEDENCIA_MAX}
                     placeholder={
                       kind === 'colheita_destino'
-                        ? 'Ex.: Feira de Sábado, Mercado Central, Escola...'
+                        ? 'Ex.: Amuagro, Prefeitura Cornélio, Feira de Sábado...'
                         : 'Ex.: Agropecuária Central, Cooperativa...'
                     }
                     className="w-full min-h-[44px] rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
+                  {kind === 'colheita_destino' && catalog.localidades.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {catalog.localidades.slice(0, 10).map((loc) => (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => setOpCounterparty(loc)}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
+                            opCounterparty.toLowerCase() === loc.toLowerCase()
+                              ? 'bg-emerald-700 text-white border-emerald-700'
+                              : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:border-emerald-500'
+                          }`}
+                        >
+                          {loc}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {kind === 'compra_insumo' && catalog.fornecedores.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {catalog.fornecedores.slice(0, 8).map((forn) => (
+                        <button
+                          key={forn}
+                          type="button"
+                          onClick={() => setOpCounterparty(forn)}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
+                            opCounterparty.toLowerCase() === forn.toLowerCase()
+                              ? 'bg-emerald-700 text-white border-emerald-700'
+                              : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:border-emerald-500'
+                          }`}
+                        >
+                          {forn}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
+
+              <datalist id="qe-culturas">
+                {catalog.culturas.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              <datalist id="qe-insumos">
+                {catalog.insumos.map((i) => (
+                  <option key={i} value={i} />
+                ))}
+              </datalist>
+              <datalist id="qe-localidades">
+                {catalog.localidades.map((l) => (
+                  <option key={l} value={l} />
+                ))}
+              </datalist>
+              <datalist id="qe-fornecedores">
+                {catalog.fornecedores.map((f) => (
+                  <option key={f} value={f} />
+                ))}
+              </datalist>
+              <datalist id="qe-tratos">
+                {catalog.tratos.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
+              <datalist id="qe-crop-plots">
+                {catalog.cropPlots.map((cp) => (
+                  <option key={cp} value={cp} />
+                ))}
+              </datalist>
 
               {(kind === 'compra_insumo' || kind === 'novo_insumo') && !editingOperation && (
                 <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20 p-3.5 space-y-3">

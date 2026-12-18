@@ -893,6 +893,8 @@ export default function App() {
         defaultResponsavel={account.displayName.split(' ')[0] || 'Produtor'}
         sectors={sectors}
         inventory={inventory}
+        entries={entries}
+        operations={operations}
         initialKind={registryInitialKind}
         editingEntry={editingEntry}
         editingOperation={editingOperation}
