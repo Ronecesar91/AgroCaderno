@@ -1,0 +1,547 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Conta de assinante/produtor do AgroCaderno sem campos PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "enum": ["trial", "pro", "cooperative"]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["trialing", "active", "past_due", "suspended"]
+        },
+        "farmName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "maxEntries": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "subscriptionPlan", "subscriptionStatus", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Dados PII isolados do usuário (e-mail e telefone).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registro de administradores autorizados.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "FieldSector": {
+      "title": "FieldSector",
+      "description": "Setores ou talhões personalizados cadastrados pelo produtor.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "name", "createdAt", "updatedAt"]
+    },
+    "FieldEntry": {
+      "title": "FieldEntry",
+      "description": "Registro de plantio no caderno de campo digital.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataPlantio": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "cultura": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "tipoLocal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "setor": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "numeroCanteiro": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "quantidade": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "procedencia": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "responsavel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "observacoes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "fotoUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "fotoNome": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ativo", "colhido", "replantado", "arquivado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "dataPlantio", "cultura", "tipoLocal", "status", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Item de insumo controlado no estoque da propriedade.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "minQuantity": {
+          "type": "number"
+        },
+        "unitCost": {
+          "type": "number"
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "lastPurchaseDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "name", "category", "unit", "quantity", "createdAt", "updatedAt"]
+    },
+    "FarmOperation": {
+      "title": "FarmOperation",
+      "description": "Lançamentos de vendas, compras de insumos, tratos realizados e movimentações de estoque.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "operationType": {
+          "type": "string",
+          "enum": ["compra_insumo", "trato", "aplicacao_insumo", "colheita_destino", "venda", "uso_insumo"]
+        },
+        "date": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "sector": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "canteiro": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "cropPlot": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "tempo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "quantityText": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "totalValue": {
+          "type": "number"
+        },
+        "counterparty": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "inventoryItemId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "addedToStock": {
+          "type": "boolean"
+        },
+        "responsible": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["concluido", "pendente", "cancelado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "operationType", "date", "title", "quantity", "unit", "status", "createdAt", "updatedAt"]
+    },
+    "FieldReminder": {
+      "title": "FieldReminder",
+      "description": "Lembrete agrícola para colheita, irrigação, adubação ou replantio.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entryId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "titulo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "cultura": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "setor": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendente", "concluido", "adiado"]
+        },
+        "notifyPush": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "titulo", "dueDate", "status", "notifyPush", "createdAt", "updatedAt"]
+    },
+    "FieldAttachment": {
+      "title": "FieldAttachment",
+      "description": "Metadados de fotos anexadas via Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "downloadUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "entryId", "fileName", "downloadUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Perfil de assinatura e configuração do produtor"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "PII isolada do usuário (e-mail, telefone)"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Lista de UIDs com privilégio administrativo"
+    },
+    "/workspaces/{userId}/sectors/{sectorId}": {
+      "schema": { "$ref": "#/entities/FieldSector" },
+      "description": "Setores personalizados criados pelo usuário"
+    },
+    "/workspaces/{userId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/FieldEntry" },
+      "description": "Lançamentos de plantio do caderno de campo do usuário"
+    },
+    "/workspaces/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Estoque de insumos do produtor"
+    },
+    "/workspaces/{userId}/operations/{opId}": {
+      "schema": { "$ref": "#/entities/FarmOperation" },
+      "description": "Vendas, compras de insumos, tratos realizados e movimentações"
+    },
+    "/workspaces/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/FieldReminder" },
+      "description": "Lembretes e notificações push do usuário"
+    },
+    "/workspaces/{userId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/FieldAttachment" },
+      "description": "Fotos e anexos vinculados aos registros do usuário"
+    }
+  }
+}

@@ -1,0 +1,378 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ronecesar91@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isWorkspaceWritable(userId) {
+      return !exists(/databases/$(database)/documents/users/$(userId)) ||
+        get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus != 'suspended';
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'subscriptionPlan', 'subscriptionStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'subscriptionPlan', 'subscriptionStatus', 'farmName', 'maxEntries', 'expiresAt', 'adminNotes', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.role in ['user', 'admin'] &&
+        data.subscriptionPlan in ['trial', 'pro', 'cooperative'] &&
+        data.subscriptionStatus in ['trialing', 'active', 'past_due', 'suspended'] &&
+        (!('farmName' in data) || (data.farmName is string && data.farmName.size() <= 120)) &&
+        (!('maxEntries' in data) || (data.maxEntries is number && data.maxEntries >= 0 && data.maxEntries <= 1000000)) &&
+        (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() <= 40)) &&
+        (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 200 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        (!('grantedBy' in data) || (data.grantedBy is string && data.grantedBy.size() <= 128)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFieldSector(data, userId, sectorId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'name', 'notes', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == sectorId && isValidId(data.id) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFieldEntry(data, userId, entryId) {
+      return data.keys().hasAll(['id', 'userId', 'dataPlantio', 'cultura', 'tipoLocal', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'dataPlantio', 'cultura', 'tipoLocal', 'setor', 'numeroCanteiro', 'quantidade', 'procedencia', 'responsavel', 'observacoes', 'fotoUrl', 'fotoNome', 'status', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == entryId && isValidId(data.id) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.dataPlantio is string && data.dataPlantio.size() >= 4 && data.dataPlantio.size() <= 20 &&
+        data.cultura is string && data.cultura.size() >= 1 && data.cultura.size() <= 100 &&
+        data.tipoLocal is string && data.tipoLocal.size() >= 1 && data.tipoLocal.size() <= 60 &&
+        (!('setor' in data) || (data.setor is string && data.setor.size() <= 60)) &&
+        (!('numeroCanteiro' in data) || (data.numeroCanteiro is string && data.numeroCanteiro.size() <= 100)) &&
+        (!('quantidade' in data) || (data.quantidade is string && data.quantidade.size() <= 120)) &&
+        (!('procedencia' in data) || (data.procedencia is string && data.procedencia.size() <= 140)) &&
+        (!('responsavel' in data) || (data.responsavel is string && data.responsavel.size() <= 120)) &&
+        (!('observacoes' in data) || (data.observacoes is string && data.observacoes.size() <= 1000)) &&
+        (!('fotoUrl' in data) || (data.fotoUrl is string && data.fotoUrl.size() <= 1000)) &&
+        (!('fotoNome' in data) || (data.fotoNome is string && data.fotoNome.size() <= 200)) &&
+        data.status in ['ativo', 'colhido', 'replantado', 'arquivado'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data, userId, itemId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'category', 'unit', 'quantity', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'name', 'category', 'unit', 'quantity', 'minQuantity', 'unitCost', 'supplier', 'lastPurchaseDate', 'notes', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && isValidId(data.id) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
+        data.quantity is number && data.quantity >= 0 && data.quantity <= 10000000 &&
+        (!('minQuantity' in data) || (data.minQuantity is number && data.minQuantity >= 0 && data.minQuantity <= 10000000)) &&
+        (!('unitCost' in data) || (data.unitCost is number && data.unitCost >= 0 && data.unitCost <= 10000000)) &&
+        (!('supplier' in data) || (data.supplier is string && data.supplier.size() <= 140)) &&
+        (!('lastPurchaseDate' in data) || (data.lastPurchaseDate is string && data.lastPurchaseDate.size() <= 20)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFarmOperation(data, userId, opId) {
+      return data.keys().hasAll(['id', 'userId', 'operationType', 'date', 'title', 'quantity', 'unit', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'operationType', 'date', 'title', 'category', 'sector', 'canteiro', 'cropPlot', 'tempo', 'quantity', 'quantityText', 'unit', 'unitPrice', 'totalValue', 'counterparty', 'inventoryItemId', 'addedToStock', 'responsible', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == opId && isValidId(data.id) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.operationType in ['compra_insumo', 'trato', 'aplicacao_insumo', 'colheita_destino', 'venda', 'uso_insumo'] &&
+        data.date is string && data.date.size() >= 4 && data.date.size() <= 20 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 200)) &&
+        (!('sector' in data) || (data.sector is string && data.sector.size() <= 60)) &&
+        (!('canteiro' in data) || (data.canteiro is string && data.canteiro.size() <= 140)) &&
+        (!('cropPlot' in data) || (data.cropPlot is string && data.cropPlot.size() <= 200)) &&
+        (!('tempo' in data) || (data.tempo is string && data.tempo.size() <= 80)) &&
+        data.quantity is number && data.quantity >= 0 && data.quantity <= 10000000 &&
+        (!('quantityText' in data) || (data.quantityText is string && data.quantityText.size() <= 120)) &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
+        (!('unitPrice' in data) || (data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 10000000)) &&
+        (!('totalValue' in data) || (data.totalValue is number && data.totalValue >= 0 && data.totalValue <= 100000000)) &&
+        (!('counterparty' in data) || (data.counterparty is string && data.counterparty.size() <= 140)) &&
+        (!('inventoryItemId' in data) || (data.inventoryItemId is string && data.inventoryItemId.size() <= 128)) &&
+        (!('addedToStock' in data) || data.addedToStock is bool) &&
+        (!('responsible' in data) || (data.responsible is string && data.responsible.size() <= 120)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.status in ['concluido', 'pendente', 'cancelado'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFieldReminder(data, userId, reminderId) {
+      return data.keys().hasAll(['id', 'userId', 'titulo', 'dueDate', 'status', 'notifyPush', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'entryId', 'titulo', 'cultura', 'setor', 'dueDate', 'status', 'notifyPush', 'notes', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == reminderId && isValidId(data.id) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        (!('entryId' in data) || (data.entryId is string && data.entryId.size() <= 128)) &&
+        data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 140 &&
+        (!('cultura' in data) || (data.cultura is string && data.cultura.size() <= 100)) &&
+        (!('setor' in data) || (data.setor is string && data.setor.size() <= 60)) &&
+        data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 30 &&
+        data.status in ['pendente', 'concluido', 'adiado'] &&
+        data.notifyPush is bool &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFieldAttachment(data, userId, attachmentId) {
+      return data.keys().hasAll(['id', 'userId', 'entryId', 'fileName', 'downloadUrl', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'entryId', 'fileName', 'storagePath', 'downloadUrl', 'mimeType', 'sizeBytes', 'caption', 'createdAt']) &&
+        data.id is string && data.id == attachmentId && isValidId(data.id) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.entryId is string && isValidId(data.entryId) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 300)) &&
+        data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 1000 &&
+        (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 80)) &&
+        (!('sizeBytes' in data) || (data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 20000000)) &&
+        (!('caption' in data) || (data.caption is string && data.caption.size() <= 300)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == 'user' &&
+            incoming().subscriptionPlan == 'trial' &&
+            incoming().subscriptionStatus == 'trialing'
+          )
+        );
+      allow update: if isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'role', 'subscriptionPlan', 'subscriptionStatus', 'expiresAt', 'maxEntries', 'adminNotes', 'farmName', 'displayName', 'photoURL', 'updatedAt'
+          ])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'farmName', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && isAdmin();
+        allow create: if isValidId(userId) && isValidId(docId) &&
+          docId == 'info' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) &&
+          docId == 'info' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() &&
+        isValidAdminUser(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /workspaces/{userId}/sectors/{sectorId} {
+      allow get: if isValidId(userId) && isValidId(sectorId) && (isOwner(userId) || isAdmin());
+      allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(userId) && isValidId(sectorId) &&
+        isValidFieldSector(incoming(), userId, sectorId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId);
+      allow update: if isValidId(userId) && isValidId(sectorId) &&
+        isValidFieldSector(incoming(), userId, sectorId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'notes', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(sectorId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /workspaces/{userId}/entries/{entryId} {
+      allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+      allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(userId) && isValidId(entryId) &&
+        isValidFieldEntry(incoming(), userId, entryId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId);
+      allow update: if isValidId(userId) && isValidId(entryId) &&
+        isValidFieldEntry(incoming(), userId, entryId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId) && (
+          isAdmin() ||
+          (existing().status != 'arquivado' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dataPlantio', 'cultura', 'tipoLocal', 'setor', 'numeroCanteiro', 'quantidade', 'procedencia', 'responsavel', 'observacoes', 'fotoUrl', 'fotoNome', 'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /workspaces/{userId}/inventory/{itemId} {
+      allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+      allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(userId) && isValidId(itemId) &&
+        isValidInventoryItem(incoming(), userId, itemId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId);
+      allow update: if isValidId(userId) && isValidId(itemId) &&
+        isValidInventoryItem(incoming(), userId, itemId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'unit', 'quantity', 'minQuantity', 'unitCost', 'supplier', 'lastPurchaseDate', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /workspaces/{userId}/operations/{opId} {
+      allow get: if isValidId(userId) && isValidId(opId) && (isOwner(userId) || isAdmin());
+      allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(userId) && isValidId(opId) &&
+        isValidFarmOperation(incoming(), userId, opId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId);
+      allow update: if isValidId(userId) && isValidId(opId) &&
+        isValidFarmOperation(incoming(), userId, opId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId) && (
+          isAdmin() ||
+          (existing().status != 'cancelado' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'operationType', 'date', 'title', 'category', 'sector', 'canteiro', 'cropPlot', 'tempo', 'quantity', 'quantityText', 'unit', 'unitPrice', 'totalValue', 'counterparty', 'inventoryItemId', 'addedToStock', 'responsible', 'notes', 'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(userId) && isValidId(opId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /workspaces/{userId}/reminders/{reminderId} {
+      allow get: if isValidId(userId) && isValidId(reminderId) && (isOwner(userId) || isAdmin());
+      allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(userId) && isValidId(reminderId) &&
+        isValidFieldReminder(incoming(), userId, reminderId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId);
+      allow update: if isValidId(userId) && isValidId(reminderId) &&
+        isValidFieldReminder(incoming(), userId, reminderId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId) && (
+          isAdmin() ||
+          (existing().status != 'concluido' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'entryId', 'titulo', 'cultura', 'setor', 'dueDate', 'status', 'notifyPush', 'notes', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(userId) && isValidId(reminderId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /workspaces/{userId}/attachments/{attachmentId} {
+      allow get: if isValidId(userId) && isValidId(attachmentId) && (isOwner(userId) || isAdmin());
+      allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(userId) && isValidId(attachmentId) &&
+        isValidFieldAttachment(incoming(), userId, attachmentId) &&
+        incoming().createdAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        isWorkspaceWritable(userId) &&
+        exists(/databases/$(database)/documents/workspaces/$(userId)/entries/$(incoming().entryId));
+      allow update: if false;
+      allow delete: if isValidId(userId) && isValidId(attachmentId) && (isOwner(userId) || isAdmin());
+    }
+  }
+}
