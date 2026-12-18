@@ -142,6 +142,16 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
 
   const sectorNames = useMemo(() => sectors.map((s) => s.name), [sectors]);
 
+  const selectedPlantioInv = useMemo(
+    () => inventory.find((i) => i.id === plantioInventoryId) || null,
+    [inventory, plantioInventoryId]
+  );
+
+  const selectedOpInv = useMemo(
+    () => inventory.find((i) => i.id === selectedInventoryId) || null,
+    [inventory, selectedInventoryId]
+  );
+
   const applyDefaultsForKind = (targetKind: RegistryKind) => {
     setSelectedInventoryId('');
     if (targetKind === 'trato') {
@@ -321,16 +331,6 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
       setOpUnit(found.unit);
     }
   };
-
-  const selectedPlantioInv = useMemo(
-    () => inventory.find((i) => i.id === plantioInventoryId) || null,
-    [inventory, plantioInventoryId]
-  );
-
-  const selectedOpInv = useMemo(
-    () => inventory.find((i) => i.id === selectedInventoryId) || null,
-    [inventory, selectedInventoryId]
-  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
