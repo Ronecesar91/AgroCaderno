@@ -23,6 +23,13 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { EntryPhotoThumb } from './EntryPhotoThumb';
 import { RegistryKind } from './QuickEntrySheet';
 
+function formatDateBR(dateStr: string): string {
+  if (!dateStr) return '—';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return dateStr;
+}
+
 type CadernoScope =
   | 'plantios'
   | 'compras'
@@ -274,7 +281,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                 </span>
               )}
               <span className="text-xs font-mono-num text-stone-500 dark:text-stone-400">
-                {op.date}
+                {formatDateBR(op.date)}
               </span>
             </div>
 
@@ -596,7 +603,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                           className="hover:bg-stone-50 dark:hover:bg-stone-900/50 transition-colors"
                         >
                           <td className="py-3 px-4 font-mono-num text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                            {op.date}
+                            {formatDateBR(op.date)}
                           </td>
                           <td className="py-3 px-4 font-semibold text-stone-900 dark:text-stone-100">
                             <div className="flex items-center gap-2">
@@ -667,7 +674,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                           className="hover:bg-stone-50 dark:hover:bg-stone-900/50 transition-colors"
                         >
                           <td className="py-3 px-4 font-mono-num text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                            {op.date}
+                            {formatDateBR(op.date)}
                           </td>
                           <td className="py-3 px-4 font-semibold text-stone-900 dark:text-stone-100 max-w-[260px]">
                             {op.title}
@@ -734,7 +741,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                           className="hover:bg-stone-50 dark:hover:bg-stone-900/50 transition-colors"
                         >
                           <td className="py-3 px-4 font-mono-num text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                            {op.date}
+                            {formatDateBR(op.date)}
                           </td>
                           <td className="py-3 px-4 font-semibold text-stone-900 dark:text-stone-100">
                             {op.title}
@@ -801,7 +808,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                           className="hover:bg-stone-50 dark:hover:bg-stone-900/50 transition-colors"
                         >
                           <td className="py-3 px-4 font-mono-num text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                            {op.date}
+                            {formatDateBR(op.date)}
                           </td>
                           <td className="py-3 px-4 font-semibold text-stone-900 dark:text-stone-100">
                             {op.cropPlot || op.title}
@@ -896,7 +903,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                         Plantio
                       </span>
                       <span className="text-xs font-mono-num text-stone-500">
-                        {item.entry.dataPlantio}
+                        {formatDateBR(item.entry.dataPlantio)}
                       </span>
                     </div>
                     <p className="text-sm font-bold text-stone-900 dark:text-stone-100 mt-1 truncate">
@@ -992,7 +999,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                       {item.cultura}
                     </p>
                     <span className="text-xs font-mono-num text-stone-500 dark:text-stone-400 shrink-0">
-                      {item.dataPlantio}
+                      {formatDateBR(item.dataPlantio)}
                     </span>
                   </div>
                   <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 truncate">
@@ -1049,7 +1056,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                       className="hover:bg-stone-50 dark:hover:bg-stone-900/50 cursor-pointer transition-colors"
                     >
                       <td className="py-3 px-4 font-mono-num text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                        {item.dataPlantio}
+                        {formatDateBR(item.dataPlantio)}
                       </td>
                       <td className="py-3 px-4 font-semibold text-stone-900 dark:text-stone-100">
                         <div className="flex items-center gap-2">
