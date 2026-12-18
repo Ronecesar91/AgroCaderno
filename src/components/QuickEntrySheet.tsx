@@ -919,7 +919,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
         </div>
 
         {!isEditing && (
-          <div className="shrink-0 px-5 py-2.5 border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/40">
+          <div className="shrink-0 px-4 sm:px-5 py-2 border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/40">
             <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Tipo de registro">
               {REGISTRY_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -931,7 +931,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleKindSwitch(tab.id)}
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                    className={`min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                       active
                         ? 'bg-emerald-700 text-white shadow-xs'
                         : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700 hover:border-emerald-500'
@@ -1848,7 +1848,7 @@ export const QuickEntrySheet: React.FC<QuickEntrySheetProps> = ({
             </div>
           </div>
 
-          <div className="sticky bottom-0 pt-3 pb-2 bg-white dark:bg-[#141b17] border-t border-stone-200 dark:border-stone-800 flex items-center gap-3">
+          <div className="sticky bottom-0 pt-3 pb-2 pb-safe bg-white dark:bg-[#141b17] border-t border-stone-200 dark:border-stone-800 flex items-center gap-3">
             <button
               type="button"
               onClick={onClose}

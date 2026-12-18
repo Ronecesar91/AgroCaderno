@@ -754,7 +754,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               />
             )}
             <div
-              className="grid grid-cols-5 sm:inline-flex items-center rounded-xl bg-stone-100 dark:bg-stone-900 p-1"
+              className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl bg-stone-100 dark:bg-stone-900 p-1"
               role="tablist"
               aria-label="Período do relatório"
             >
@@ -998,7 +998,46 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
               {operationsTable.title}
             </h3>
-            <div className="overflow-x-auto border border-stone-200 dark:border-stone-800 rounded-xl">
+            <div className="md:hidden space-y-2">
+              <div className="divide-y divide-stone-100 dark:divide-stone-800 border border-stone-200 dark:border-stone-800 rounded-xl overflow-hidden">
+                {operationsTable.rows.map((cells, idx) => (
+                  <div key={reportOps[idx]?.id || idx} className="p-3.5 space-y-1.5 bg-white dark:bg-[#141b17]">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-bold text-stone-900 dark:text-stone-100">
+                        {cells[1] === formatDateBR(reportOps[idx]?.date || '') ? cells[2] : cells[1]}
+                      </span>
+                      <span className="text-xs font-mono-num text-stone-500 dark:text-stone-400 shrink-0">
+                        {formatDateBR(reportOps[idx]?.date || '')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-600 dark:text-stone-300">
+                      {operationsTable.headers.map((h, cIdx) => {
+                        if (h === 'Data' || !cells[cIdx] || cells[cIdx] === '—') return null;
+                        return (
+                          <span key={h}>
+                            <span className="text-stone-400 dark:text-stone-500">{h}:</span>{' '}
+                            <strong className={h === 'Valor' ? 'font-mono-num text-emerald-700 dark:text-emerald-400' : 'font-medium'}>
+                              {cells[cIdx]}
+                            </strong>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {operationsTable.foot && (
+                <div className="p-3.5 rounded-xl border border-emerald-600/30 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold text-stone-900 dark:text-stone-100 flex flex-wrap items-center justify-between gap-2">
+                  {operationsTable.foot.filter(Boolean).map((cell, cIdx) => (
+                    <span key={cIdx} className="font-mono-num">
+                      {cell}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto border border-stone-200 dark:border-stone-800 rounded-xl">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/40 text-xs text-stone-500">
@@ -1052,7 +1091,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
               Auto-Soma de Vendas por Localidade
             </h3>
-            <div className="overflow-x-auto border border-stone-200 dark:border-stone-800 rounded-xl">
+            <div className="md:hidden divide-y divide-stone-100 dark:divide-stone-800 border border-stone-200 dark:border-stone-800 rounded-xl overflow-hidden">
+              {breakdown.vendasByLocalidade.map(([loc, info]) => (
+                <div key={loc} className="p-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">{loc}</p>
+                    <p className="text-[11px] text-stone-500 font-mono-num">{info.count} lançamentos</p>
+                  </div>
+                  <span className="text-sm font-bold font-mono-num text-emerald-700 dark:text-emerald-400 shrink-0">
+                    {BRL.format(info.total)}
+                  </span>
+                </div>
+              ))}
+              <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between text-xs font-bold">
+                <span>Total Geral ({breakdown.vendasCount})</span>
+                <span className="font-mono-num text-emerald-800 dark:text-emerald-300">
+                  {BRL.format(breakdown.vendasTotal)}
+                </span>
+              </div>
+            </div>
+            <div className="hidden md:block overflow-x-auto border border-stone-200 dark:border-stone-800 rounded-xl">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/40 text-xs text-stone-500">

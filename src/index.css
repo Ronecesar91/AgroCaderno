@@ -29,6 +29,12 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
+
+  @media (max-width: 639px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
 .tabular-nums {
